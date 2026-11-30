@@ -1,6 +1,6 @@
 [package]
 name = "slidesclub-desktop"
-version = "0.1.0"
+version = "0.1.1"
 description = "slides.club for the desktop: share a live Session's Slides into Zoom or Teams"
 edition = "2021"
 license = "MIT"
