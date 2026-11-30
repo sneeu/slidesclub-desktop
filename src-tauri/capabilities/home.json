@@ -2,6 +2,11 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "home",
   "description": "The first screen: open a Session from a pasted link.",
-  "windows": ["home"],
-  "permissions": ["core:default"]
+  "windows": [
+    "home"
+  ],
+  "permissions": [
+    "core:default",
+    "allow-open-session"
+  ]
 }

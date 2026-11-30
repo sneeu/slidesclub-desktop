@@ -2,9 +2,17 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "audience",
   "description": "The Session's Audience view, on slides.club (or preview, or a local dev server): it may talk to the app through the bridge (CONTRACT.md), and nothing else.",
-  "windows": ["audience"],
+  "windows": [
+    "audience"
+  ],
   "remote": {
-    "urls": ["https://slides.club/*", "https://preview.slides.club/*", "http://localhost:8787/*"]
+    "urls": [
+      "https://slides.club/*",
+      "https://preview.slides.club/*",
+      "http://localhost:8787/*"
+    ]
   },
-  "permissions": []
+  "permissions": [
+    "allow-desktop-message"
+  ]
 }
