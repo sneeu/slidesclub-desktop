@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>slides.club</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#ecebe8, #161513);
+        --surface: light-dark(#fff, #232220);
+        --ink: light-dark(#1b1b1b, #ecebe8);
+        --muted: light-dark(#6b675f, #a8a49b);
+        --rule: light-dark(#dedbd4, #3d3b37);
+        --accent: light-dark(#0b486b, #2e7272);
+        --danger: light-dark(#b3261e, #f2766c);
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--ink);
+        font: 14px/1.45 system-ui, sans-serif;
+        user-select: none;
+      }
+      h1 { margin: 0 0 8px; font-size: 18px; }
+      p { margin: 0 0 16px; color: var(--muted); }
+      form { display: flex; gap: 8px; }
+      input {
+        flex: 1;
+        padding: 7px 10px;
+        border: 1px solid var(--rule);
+        border-radius: 6px;
+        background: var(--surface);
+        color: inherit;
+        font: inherit;
+      }
+      button {
+        padding: 7px 16px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--accent);
+        color: #fff;
+        font: inherit;
+        cursor: pointer;
+      }
+      .problem { margin: 10px 0 0; color: var(--danger); }
+    </style>
+  </head>
+  <body>
+    <h1>slides.club</h1>
+    <p>Click <strong>Desktop app</strong> in the Presenter view, or paste a Session link.</p>
+    <form id="open">
+      <input name="link" placeholder="https://slides.club/s/…" aria-label="Session link" autofocus />
+      <button type="submit">Open</button>
+    </form>
+    <p id="problem" class="problem" role="alert" hidden></p>
+    <script>
+      const form = document.getElementById('open');
+      const problem = document.getElementById('problem');
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        try {
+          await window.__TAURI_INTERNALS__.invoke('open_session', { input: form.elements.link.value });
+          form.reset();
+          problem.hidden = true;
+        } catch (message) {
+          problem.textContent = String(message);
+          problem.hidden = false;
+        }
+      });
+    </script>
+  </body>
+</html>

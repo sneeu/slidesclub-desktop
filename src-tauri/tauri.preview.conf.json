@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "slides.club Preview",
+  "identifier": "club.slides.desktop.preview",
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["slides-club-preview"]
+      }
+    }
+  }
+}

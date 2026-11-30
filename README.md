@@ -1,0 +1,43 @@
+# slides.club for the desktop
+
+Share a [slides.club](https://slides.club) presentation into **Zoom** or **Teams** as a clean
+window: just the Slides, following you as you present, with no browser frame. (In **Google
+Meet**, share the Audience view popup as a tab instead; you don't need this app.)
+
+## Install
+
+```sh
+brew install --cask sneeu/tap/slides-club
+```
+
+The app isn't signed by Apple, so the first time you open it macOS stops it. Open **System
+Settings → Privacy & Security**, find "slides.club was blocked", and click **Open Anyway**. You
+only do this once. `brew upgrade` keeps it up to date.
+
+## Use
+
+1. Present a Deck on slides.club.
+2. In the Presenter view, click **Desktop app**. (It goes live if you aren't already.)
+3. The app shows your Slides in a borderless window. In Zoom or Teams, share that window.
+
+Or paste a Session link into the app's first screen. Move the window by dragging the Slide.
+Don't minimise it while sharing: a minimised window stops updating in the call.
+
+## Build from source
+
+You need [Rust](https://rustup.rs) and [Bun](https://bun.sh) on macOS 13 or later.
+
+```sh
+bun install
+bun run test            # the Rust tests
+bun run build           # slides.club.app, in src-tauri/target/release/bundle/macos/
+bun run build:preview   # "slides.club Preview", for preview.slides.club (installs beside it)
+```
+
+A build is fixed to its site at build time (`SLIDES_CLUB_ORIGIN`, `SLIDES_CLUB_SCHEME`):
+`bun run build:local` points the preview app at a local slides.club on `http://localhost:8787`.
+See [CONTRACT.md](CONTRACT.md) for what the app and slides.club agree on.
+
+## Licence
+
+MIT. slides.club itself is a separate, private project.
