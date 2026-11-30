@@ -48,7 +48,8 @@ GitHub Release, and prints the version and sha256 for the cask. Publish the draf
 [sneeu/homebrew-tap](https://github.com/sneeu/homebrew-tap)'s `Casks/slides-club.rb` (a copy is
 in `homebrew/`).
 
-A build is fixed to its site at build time (`SLIDES_CLUB_ORIGIN`, `SLIDES_CLUB_SCHEME`):
+A build is fixed to its site at build time (`SLIDES_CLUB_ORIGIN`), and its link scheme comes from
+its Tauri config (`tauri.preview.conf.json` for the preview app):
 `bun run build:local` points the preview app at a local slides.club on `http://localhost:8787`.
 See [CONTRACT.md](CONTRACT.md) for what the app and slides.club agree on.
 

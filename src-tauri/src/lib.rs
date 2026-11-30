@@ -3,8 +3,6 @@
 
 mod session;
 
-use std::time::Duration;
-
 use session::{audience_url, session_from};
 use tauri::{
     AppHandle, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
@@ -18,40 +16,34 @@ const ORIGIN: &str = match option_env!("SLIDES_CLUB_ORIGIN") {
     None => "https://slides.club",
 };
 
-/// The link scheme this build answers to (CONTRACT.md).
-const SCHEME: &str = match option_env!("SLIDES_CLUB_SCHEME") {
-    Some(scheme) => scheme,
-    None => "slides-club",
-};
-
 /// Put into the Audience view: the bridge it talks to (CONTRACT.md: one function, frozen so the
-/// page can't swap it), and the window's own handling: drag anywhere (but its buttons) to move it,
-/// Esc to leave full screen, Cmd-W to close it (macOS's own Cmd-W won't close a borderless window).
+/// page can't swap it), and the window's own handling through it: drag anywhere (but its buttons)
+/// to move it, Esc to leave full screen, Cmd-W to close it (macOS's own Cmd-W won't close a
+/// borderless window).
 const BRIDGE: &str = r#"
 (() => {
-  const invoke = (command, args) => window.__TAURI_INTERNALS__.invoke(command, args);
-  window.slidesClubDesktop = Object.freeze({
-    postMessage: (message) => invoke('desktop_message', { message }),
-  });
+  const postMessage = (message) =>
+    window.__TAURI_INTERNALS__.invoke('desktop_message', { message });
+  window.slidesClubDesktop = Object.freeze({ postMessage });
   addEventListener('mousedown', (event) => {
-    if (event.button === 0 && !event.target.closest('button, a, input')) invoke('start_drag');
+    if (event.button === 0 && !event.target.closest('button, a, input')) postMessage({ type: 'drag' });
   });
   addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') invoke('leave_fullscreen');
+    if (event.key === 'Escape') postMessage({ type: 'windowed' });
     if (event.metaKey && event.key.toLowerCase() === 'w') {
       event.preventDefault();
-      invoke('close_window');
+      postMessage({ type: 'close' });
     }
   });
 })();
 "#;
 
+/// Every window's title.
+const TITLE: &str = "slides.club";
+
 /// The first screen, and the window that shows a Session.
 const HOME: &str = "home";
 const AUDIENCE: &str = "audience";
-
-/// How long the page's "This Session has ended." stays before the first screen comes back.
-const ENDED_FOR: Duration = Duration::from_secs(3);
 
 fn show_home(app: &AppHandle) {
     if let Some(home) = app.get_webview_window(HOME) {
@@ -62,13 +54,6 @@ fn show_home(app: &AppHandle) {
 
 /// What's remembered of the Audience window between Sessions: where it was, and its size.
 const PLACE: StateFlags = StateFlags::SIZE.union(StateFlags::POSITION);
-
-/// Close the Audience window (the window-state plugin remembers its size and place).
-fn close_audience(app: &AppHandle) {
-    if let Some(audience) = app.get_webview_window(AUDIENCE) {
-        let _ = audience.destroy();
-    }
-}
 
 /// Show the Session `id` in the borderless window: the one already open if there is one (it moves
 /// to this Session), otherwise a new one where it was last (centred the first time). Never on top
@@ -86,9 +71,9 @@ fn open_audience(app: &AppHandle, id: &str) -> tauri::Result<()> {
         // hand deadlocks: the plugin holds its lock while moving the window, and its own handler
         // for the move waits for the same lock.)
         None => WebviewWindowBuilder::new(app, AUDIENCE, WebviewUrl::External(url))
-            .title("slides.club")
+            .title(TITLE)
             .decorations(false)
-            .inner_size(1280.0, 720.0)
+            .inner_size(DEFAULT_WIDTH, fit_16_9(DEFAULT_WIDTH).height)
             .center()
             .initialization_script(BRIDGE)
             .build()?,
@@ -100,14 +85,35 @@ fn open_audience(app: &AppHandle, id: &str) -> tauri::Result<()> {
     Ok(())
 }
 
+/// The Audience window's width the first time (16:9: 1280×720).
+const DEFAULT_WIDTH: f64 = 1280.0;
+
 /// The 16:9 size with this width (what "Fit 16:9" snaps to).
 fn fit_16_9(width: f64) -> LogicalSize<f64> {
     LogicalSize::new(width, (width * 9.0 / 16.0).round())
 }
 
+/// The link scheme this build answers to (CONTRACT.md): its deep-link plugin's, from
+/// tauri.conf.json (a preview build's config names its own).
+fn scheme(app: &AppHandle) -> String {
+    app.config()
+        .plugins
+        .0
+        .get("deep-link")
+        .and_then(|config| config.pointer("/desktop/schemes/0"))
+        .and_then(|scheme| scheme.as_str())
+        .expect("tauri.conf.json names a deep-link scheme")
+        .to_string()
+}
+
 /// Open the Session `input` names, if it names one this build may show.
 fn open_input(app: &AppHandle, input: &str) -> bool {
-    session_from(input, SCHEME, ORIGIN).is_some_and(|id| open_audience(app, &id).is_ok())
+    session_from(input, &scheme(app), ORIGIN).is_some_and(|id| open_audience(app, &id).is_ok())
+}
+
+/// Open the first of these links that names a Session.
+fn open_first(app: &AppHandle, urls: &[tauri::Url]) {
+    urls.iter().any(|url| open_input(app, url.as_str()));
 }
 
 /// The first screen's "Open": a pasted link or id.
@@ -120,18 +126,27 @@ fn open_session(app: AppHandle, input: String) -> Result<(), String> {
     }
 }
 
-/// Messages from the Audience view (CONTRACT.md).
+/// Messages from the Audience view (CONTRACT.md), and from the window's own handling in BRIDGE
+/// (drag, windowed, close).
 #[derive(serde::Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 enum DesktopMessage {
-    Size { width: f64, height: f64 },
+    Size {
+        width: f64,
+        height: f64,
+    },
     Fit,
     Fullscreen,
+    /// The Session has ended, and the page has said so for a moment.
     Ended,
+    Drag,
+    /// Leave full screen.
+    Windowed,
+    Close,
 }
 
 #[tauri::command]
-fn desktop_message(app: AppHandle, window: WebviewWindow, message: DesktopMessage) {
+fn desktop_message(window: WebviewWindow, message: DesktopMessage) {
     match message {
         DesktopMessage::Size { width, height } => {
             let _ = window.set_fullscreen(false);
@@ -146,32 +161,18 @@ fn desktop_message(app: AppHandle, window: WebviewWindow, message: DesktopMessag
         DesktopMessage::Fullscreen => {
             let _ = window.set_fullscreen(!window.is_fullscreen().unwrap_or(false));
         }
-        // Let the page say so for a moment, then back to the first screen.
-        DesktopMessage::Ended => {
-            std::thread::spawn(move || {
-                std::thread::sleep(ENDED_FOR);
-                close_audience(&app);
-            });
+        DesktopMessage::Windowed => {
+            let _ = window.set_fullscreen(false);
+        }
+        DesktopMessage::Drag => {
+            let _ = window.start_dragging();
+        }
+        // Closing it brings back the first screen (run's on_window_event); the window-state plugin
+        // remembers its size and place.
+        DesktopMessage::Ended | DesktopMessage::Close => {
+            let _ = window.destroy();
         }
     }
-}
-
-/// Drag anywhere on the Slide to move the borderless window.
-#[tauri::command]
-fn start_drag(window: WebviewWindow) {
-    let _ = window.start_dragging();
-}
-
-/// Cmd-W closes the Slide window (and so shows the first screen).
-#[tauri::command]
-fn close_window(window: WebviewWindow) {
-    let _ = window.destroy();
-}
-
-/// Esc leaves full screen (macOS's own).
-#[tauri::command]
-fn leave_fullscreen(window: WebviewWindow) {
-    let _ = window.set_fullscreen(false);
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -185,13 +186,7 @@ pub fn run() {
                 .with_state_flags(PLACE)
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![
-            open_session,
-            desktop_message,
-            start_drag,
-            leave_fullscreen,
-            close_window
-        ])
+        .invoke_handler(tauri::generate_handler![open_session, desktop_message])
         // Closing the Audience window (Cmd-W, or the Session ending) goes back to the first screen.
         .on_window_event(|window, event| {
             if window.label() == AUDIENCE && matches!(event, WindowEvent::Destroyed) {
@@ -200,7 +195,7 @@ pub fn run() {
         })
         .setup(|app| {
             WebviewWindowBuilder::new(app, HOME, WebviewUrl::App("index.html".into()))
-                .title("slides.club")
+                .title(TITLE)
                 .inner_size(460.0, 280.0)
                 .resizable(false)
                 .build()?;
@@ -210,13 +205,11 @@ pub fn run() {
             // away, still inside the lock.)
             app.deep_link().on_open_url(move |event| {
                 let (app, urls) = (handle.clone(), event.urls());
-                std::thread::spawn(move || {
-                    urls.iter().any(|url| open_input(&app, url.as_str()));
-                });
+                std::thread::spawn(move || open_first(&app, &urls));
             });
             // Opened by a link while it wasn't running.
             if let Some(urls) = app.deep_link().get_current()? {
-                urls.iter().any(|url| open_input(app.handle(), url.as_str()));
+                open_first(app.handle(), &urls);
             }
             // Or given one on the command line (handy when building from source).
             if let Some(input) = std::env::args().nth(1) {

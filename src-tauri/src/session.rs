@@ -50,28 +50,63 @@ mod tests {
 
     #[test]
     fn reads_the_link_the_presenter_view_opens() {
-        assert_eq!(session_from(&format!("slides-club://audience/{ID}"), SCHEME, ORIGIN), Some(ID.into()));
-        assert_eq!(session_from(&format!("slides-club://audience/{ID}/"), SCHEME, ORIGIN), Some(ID.into()));
+        assert_eq!(
+            session_from(&format!("slides-club://audience/{ID}"), SCHEME, ORIGIN),
+            Some(ID.into())
+        );
+        assert_eq!(
+            session_from(&format!("slides-club://audience/{ID}/"), SCHEME, ORIGIN),
+            Some(ID.into())
+        );
     }
 
     #[test]
     fn reads_a_pasted_session_link_or_id() {
-        assert_eq!(session_from(&format!(" https://slides.club/s/{ID} "), SCHEME, ORIGIN), Some(ID.into()));
-        assert_eq!(session_from(&format!("https://slides.club/s/{ID}/audience"), SCHEME, ORIGIN), Some(ID.into()));
+        assert_eq!(
+            session_from(&format!(" https://slides.club/s/{ID} "), SCHEME, ORIGIN),
+            Some(ID.into())
+        );
+        assert_eq!(
+            session_from(
+                &format!("https://slides.club/s/{ID}/audience"),
+                SCHEME,
+                ORIGIN
+            ),
+            Some(ID.into())
+        );
         assert_eq!(session_from(ID, SCHEME, ORIGIN), Some(ID.into()));
     }
 
     #[test]
     fn refuses_anything_else() {
         assert_eq!(session_from("", SCHEME, ORIGIN), None);
-        assert_eq!(session_from(&format!("https://evil.example/s/{ID}"), SCHEME, ORIGIN), None);
-        assert_eq!(session_from(&format!("slides-club-preview://audience/{ID}"), SCHEME, ORIGIN), None);
-        assert_eq!(session_from(&format!("slides-club://audience/{ID}/../x"), SCHEME, ORIGIN), None);
-        assert_eq!(session_from("slides-club://audience/", SCHEME, ORIGIN), None);
+        assert_eq!(
+            session_from(&format!("https://evil.example/s/{ID}"), SCHEME, ORIGIN),
+            None
+        );
+        assert_eq!(
+            session_from(
+                &format!("slides-club-preview://audience/{ID}"),
+                SCHEME,
+                ORIGIN
+            ),
+            None
+        );
+        assert_eq!(
+            session_from(&format!("slides-club://audience/{ID}/../x"), SCHEME, ORIGIN),
+            None
+        );
+        assert_eq!(
+            session_from("slides-club://audience/", SCHEME, ORIGIN),
+            None
+        );
     }
 
     #[test]
     fn shows_the_audience_view_on_this_builds_site() {
-        assert_eq!(audience_url(ORIGIN, ID), format!("https://slides.club/s/{ID}/audience"));
+        assert_eq!(
+            audience_url(ORIGIN, ID),
+            format!("https://slides.club/s/{ID}/audience")
+        );
     }
 }

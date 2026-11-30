@@ -177,22 +177,10 @@
       "description": "Permission identifier",
       "oneOf": [
         {
-          "description": "Enables the close_window command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-close-window",
-          "markdownDescription": "Enables the close_window command without any pre-configured scope."
-        },
-        {
           "description": "Enables the desktop_message command without any pre-configured scope.",
           "type": "string",
           "const": "allow-desktop-message",
           "markdownDescription": "Enables the desktop_message command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the leave_fullscreen command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-leave-fullscreen",
-          "markdownDescription": "Enables the leave_fullscreen command without any pre-configured scope."
         },
         {
           "description": "Enables the open_session command without any pre-configured scope.",
@@ -201,40 +189,16 @@
           "markdownDescription": "Enables the open_session command without any pre-configured scope."
         },
         {
-          "description": "Enables the start_drag command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-start-drag",
-          "markdownDescription": "Enables the start_drag command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the close_window command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-close-window",
-          "markdownDescription": "Denies the close_window command without any pre-configured scope."
-        },
-        {
           "description": "Denies the desktop_message command without any pre-configured scope.",
           "type": "string",
           "const": "deny-desktop-message",
           "markdownDescription": "Denies the desktop_message command without any pre-configured scope."
         },
         {
-          "description": "Denies the leave_fullscreen command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-leave-fullscreen",
-          "markdownDescription": "Denies the leave_fullscreen command without any pre-configured scope."
-        },
-        {
           "description": "Denies the open_session command without any pre-configured scope.",
           "type": "string",
           "const": "deny-open-session",
           "markdownDescription": "Denies the open_session command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the start_drag command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-start-drag",
-          "markdownDescription": "Denies the start_drag command without any pre-configured scope."
         },
         {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",

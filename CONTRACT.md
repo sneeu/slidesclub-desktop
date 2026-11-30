@@ -29,4 +29,4 @@ shows its window controls only when it's there. Messages, page → app:
 | `{ "type": "size", "width": 1280, "height": 720 }` | make the window this size (also 1920×1080) |
 | `{ "type": "fit" }` | snap the window to the nearest 16:9 size |
 | `{ "type": "fullscreen" }` | toggle macOS full screen |
-| `{ "type": "ended" }` | the Session has ended (the app goes back to its first screen) |
+| `{ "type": "ended" }` | the Session has ended and the page has said so for a moment: the app closes the window, back to its first screen |
