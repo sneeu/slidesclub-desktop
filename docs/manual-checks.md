@@ -27,3 +27,4 @@ slides.club, present a Deck, and click **Desktop app** in the Presenter view.
 
 | Date | Checked by | Result |
 |---|---|---|
+| 2026-11-30 | John | All pass. Cmd-W didn't close the Slide window (borderless); fixed, then confirmed by keystroke. |
