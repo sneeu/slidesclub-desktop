@@ -6,8 +6,11 @@ mod session;
 use std::time::Duration;
 
 use session::{audience_url, session_from};
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+};
 use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_window_state::{AppHandleExt, StateFlags, WindowExt};
 
 /// The site this build shows, fixed at build time (a preview build sets it to preview's).
 const ORIGIN: &str = match option_env!("SLIDES_CLUB_ORIGIN") {
@@ -21,11 +24,22 @@ const SCHEME: &str = match option_env!("SLIDES_CLUB_SCHEME") {
     None => "slides-club",
 };
 
-/// What the Audience view talks to (CONTRACT.md): one function, frozen so the page can't swap it.
+/// Put into the Audience view: the bridge it talks to (CONTRACT.md: one function, frozen so the
+/// page can't swap it), and the window's own handling: drag anywhere (but its buttons) to move it,
+/// Esc to leave full screen.
 const BRIDGE: &str = r#"
-window.slidesClubDesktop = Object.freeze({
-  postMessage: (message) => window.__TAURI_INTERNALS__.invoke('desktop_message', { message }),
-});
+(() => {
+  const invoke = (command, args) => window.__TAURI_INTERNALS__.invoke(command, args);
+  window.slidesClubDesktop = Object.freeze({
+    postMessage: (message) => invoke('desktop_message', { message }),
+  });
+  addEventListener('mousedown', (event) => {
+    if (event.button === 0 && !event.target.closest('button, a, input')) invoke('start_drag');
+  });
+  addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') invoke('leave_fullscreen');
+  });
+})();
 "#;
 
 /// The first screen, and the window that shows a Session.
@@ -42,24 +56,41 @@ fn show_home(app: &AppHandle) {
     }
 }
 
-/// Show the Session `id` in the borderless window, replacing any Session already showing.
-fn open_audience(app: &AppHandle, id: &str) -> tauri::Result<()> {
-    if let Some(open) = app.get_webview_window(AUDIENCE) {
-        open.destroy()?;
+/// What's remembered of the Audience window between Sessions: where it was, and its size.
+const PLACE: StateFlags = StateFlags::SIZE.union(StateFlags::POSITION);
+
+/// Close the Audience window, remembering its size and place first.
+fn close_audience(app: &AppHandle) {
+    if let Some(audience) = app.get_webview_window(AUDIENCE) {
+        let _ = app.save_window_state(PLACE);
+        let _ = audience.destroy();
     }
+}
+
+/// Show the Session `id` in the borderless window, replacing any Session already showing. It
+/// opens where it was last (centred the first time), never on top of other windows.
+fn open_audience(app: &AppHandle, id: &str) -> tauri::Result<()> {
+    close_audience(app);
     let url = audience_url(ORIGIN, id)
         .parse()
         .expect("the origin and a checked id make a valid URL");
-    WebviewWindowBuilder::new(app, AUDIENCE, WebviewUrl::External(url))
+    let audience = WebviewWindowBuilder::new(app, AUDIENCE, WebviewUrl::External(url))
         .title("slides.club")
         .decorations(false)
         .inner_size(1280.0, 720.0)
+        .center()
         .initialization_script(BRIDGE)
         .build()?;
+    let _ = audience.restore_state(PLACE);
     if let Some(home) = app.get_webview_window(HOME) {
         let _ = home.hide();
     }
     Ok(())
+}
+
+/// The 16:9 size with this width (what "Fit 16:9" snaps to).
+fn fit_16_9(width: f64) -> LogicalSize<f64> {
+    LogicalSize::new(width, (width * 9.0 / 16.0).round())
 }
 
 /// Open the Session `input` names, if it names one this build may show.
@@ -80,7 +111,6 @@ fn open_session(app: AppHandle, input: String) -> Result<(), String> {
 /// Messages from the Audience view (CONTRACT.md).
 #[derive(serde::Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
-#[allow(dead_code)] // The window controls' fields are read in phase 6 (the window's behaviour).
 enum DesktopMessage {
     Size { width: f64, height: f64 },
     Fit,
@@ -89,28 +119,67 @@ enum DesktopMessage {
 }
 
 #[tauri::command]
-fn desktop_message(app: AppHandle, message: DesktopMessage) {
+fn desktop_message(app: AppHandle, window: WebviewWindow, message: DesktopMessage) {
     match message {
+        DesktopMessage::Size { width, height } => {
+            let _ = window.set_fullscreen(false);
+            let _ = window.set_size(LogicalSize::new(width, height));
+        }
+        DesktopMessage::Fit => {
+            let scale = window.scale_factor().unwrap_or(1.0);
+            if let Ok(size) = window.inner_size() {
+                let _ = window.set_size(fit_16_9(size.to_logical::<f64>(scale).width));
+            }
+        }
+        DesktopMessage::Fullscreen => {
+            let _ = window.set_fullscreen(!window.is_fullscreen().unwrap_or(false));
+        }
         // Let the page say so for a moment, then back to the first screen.
         DesktopMessage::Ended => {
             std::thread::spawn(move || {
                 std::thread::sleep(ENDED_FOR);
-                if let Some(audience) = app.get_webview_window(AUDIENCE) {
-                    let _ = audience.destroy();
-                }
-                show_home(&app);
+                close_audience(&app);
             });
         }
-        // The window controls arrive with the window's behaviour (plans: phase 6).
-        DesktopMessage::Size { .. } | DesktopMessage::Fit | DesktopMessage::Fullscreen => {}
     }
+}
+
+/// Drag anywhere on the Slide to move the borderless window.
+#[tauri::command]
+fn start_drag(window: WebviewWindow) {
+    let _ = window.start_dragging();
+}
+
+/// Esc leaves full screen (macOS's own).
+#[tauri::command]
+fn leave_fullscreen(window: WebviewWindow) {
+    let _ = window.set_fullscreen(false);
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_deep_link::init())
-        .invoke_handler(tauri::generate_handler![open_session, desktop_message])
+        // Remembers only the Audience window, and only when told (close_audience): not the first
+        // screen.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_denylist(&[HOME])
+                .skip_initial_state(AUDIENCE)
+                .build(),
+        )
+        .invoke_handler(tauri::generate_handler![
+            open_session,
+            desktop_message,
+            start_drag,
+            leave_fullscreen
+        ])
+        // Closing the Audience window (Cmd-W, or the Session ending) goes back to the first screen.
+        .on_window_event(|window, event| {
+            if window.label() == AUDIENCE && matches!(event, WindowEvent::Destroyed) {
+                show_home(window.app_handle());
+            }
+        })
         .setup(|app| {
             WebviewWindowBuilder::new(app, HOME, WebviewUrl::App("index.html".into()))
                 .title("slides.club")
@@ -133,4 +202,15 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("slides.club couldn’t start");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fit_16_9;
+
+    #[test]
+    fn fit_keeps_the_width_and_makes_it_16_9() {
+        assert_eq!(fit_16_9(1280.0), tauri::LogicalSize::new(1280.0, 720.0));
+        assert_eq!(fit_16_9(1000.0), tauri::LogicalSize::new(1000.0, 563.0));
+    }
 }
