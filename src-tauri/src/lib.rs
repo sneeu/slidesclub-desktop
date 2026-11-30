@@ -10,7 +10,7 @@ use tauri::{
     AppHandle, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_deep_link::DeepLinkExt;
-use tauri_plugin_window_state::{AppHandleExt, StateFlags, WindowExt};
+use tauri_plugin_window_state::StateFlags;
 
 /// The site this build shows, fixed at build time (a preview build sets it to preview's).
 const ORIGIN: &str = match option_env!("SLIDES_CLUB_ORIGIN") {
@@ -59,29 +59,37 @@ fn show_home(app: &AppHandle) {
 /// What's remembered of the Audience window between Sessions: where it was, and its size.
 const PLACE: StateFlags = StateFlags::SIZE.union(StateFlags::POSITION);
 
-/// Close the Audience window, remembering its size and place first.
+/// Close the Audience window (the window-state plugin remembers its size and place).
 fn close_audience(app: &AppHandle) {
     if let Some(audience) = app.get_webview_window(AUDIENCE) {
-        let _ = app.save_window_state(PLACE);
         let _ = audience.destroy();
     }
 }
 
-/// Show the Session `id` in the borderless window, replacing any Session already showing. It
-/// opens where it was last (centred the first time), never on top of other windows.
+/// Show the Session `id` in the borderless window: the one already open if there is one (it moves
+/// to this Session), otherwise a new one where it was last (centred the first time). Never on top
+/// of other windows.
 fn open_audience(app: &AppHandle, id: &str) -> tauri::Result<()> {
-    close_audience(app);
-    let url = audience_url(ORIGIN, id)
+    let url: tauri::Url = audience_url(ORIGIN, id)
         .parse()
         .expect("the origin and a checked id make a valid URL");
-    let audience = WebviewWindowBuilder::new(app, AUDIENCE, WebviewUrl::External(url))
-        .title("slides.club")
-        .decorations(false)
-        .inner_size(1280.0, 720.0)
-        .center()
-        .initialization_script(BRIDGE)
-        .build()?;
-    let _ = audience.restore_state(PLACE);
+    let audience = match app.get_webview_window(AUDIENCE) {
+        Some(open) => {
+            open.navigate(url)?;
+            open
+        }
+        // The window-state plugin puts it back where it was as it's created. (Restoring it by
+        // hand deadlocks: the plugin holds its lock while moving the window, and its own handler
+        // for the move waits for the same lock.)
+        None => WebviewWindowBuilder::new(app, AUDIENCE, WebviewUrl::External(url))
+            .title("slides.club")
+            .decorations(false)
+            .inner_size(1280.0, 720.0)
+            .center()
+            .initialization_script(BRIDGE)
+            .build()?,
+    };
+    let _ = audience.set_focus();
     if let Some(home) = app.get_webview_window(HOME) {
         let _ = home.hide();
     }
@@ -160,12 +168,11 @@ fn leave_fullscreen(window: WebviewWindow) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_deep_link::init())
-        // Remembers only the Audience window, and only when told (close_audience): not the first
-        // screen.
+        // Remembers the Audience window's size and place (not the first screen's).
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_denylist(&[HOME])
-                .skip_initial_state(AUDIENCE)
+                .with_state_flags(PLACE)
                 .build(),
         )
         .invoke_handler(tauri::generate_handler![
@@ -187,8 +194,14 @@ pub fn run() {
                 .resizable(false)
                 .build()?;
             let handle = app.handle().clone();
+            // A link arrives while Tauri holds its plugins lock, which creating a window needs: open
+            // it from another thread, once the lock is free. (run_on_main_thread runs it straight
+            // away, still inside the lock.)
             app.deep_link().on_open_url(move |event| {
-                event.urls().iter().any(|url| open_input(&handle, url.as_str()));
+                let (app, urls) = (handle.clone(), event.urls());
+                std::thread::spawn(move || {
+                    urls.iter().any(|url| open_input(&app, url.as_str()));
+                });
             });
             // Opened by a link while it wasn't running.
             if let Some(urls) = app.deep_link().get_current()? {
