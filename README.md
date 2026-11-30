@@ -38,9 +38,10 @@ bun run build:preview   # "slides.club Preview", for preview.slides.club (instal
 
 ## Releasing
 
-Bump `version` in `src-tauri/Cargo.toml`, then `bun run release`: it builds, zips and publishes the
-GitHub Release, and prints the version and sha256 to put in
-[sneeu/homebrew-tap](https://github.com/sneeu/homebrew-tap)'s `Casks/slides-club.rb`.
+Bump `version` in `src-tauri/Cargo.toml`, then `bun run release`: it builds, zips and drafts the
+GitHub Release, and prints the version and sha256 for the cask. Publish the draft, then put them in
+[sneeu/homebrew-tap](https://github.com/sneeu/homebrew-tap)'s `Casks/slides-club.rb` (a copy is
+in `homebrew/`).
 
 A build is fixed to its site at build time (`SLIDES_CLUB_ORIGIN`, `SLIDES_CLUB_SCHEME`):
 `bun run build:local` points the preview app at a local slides.club on `http://localhost:8787`.
