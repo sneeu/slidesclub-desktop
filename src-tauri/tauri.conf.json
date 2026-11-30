@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "slides.club",
-  "version": "0.1.0",
   "identifier": "club.slides.desktop",
   "build": {
     "frontendDist": "../ui"
@@ -14,9 +13,16 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app"],
+    "targets": [
+      "app"
+    ],
     "category": "Productivity",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns"
+    ],
     "macOS": {
       "signingIdentity": "-",
       "minimumSystemVersion": "13.0"
@@ -25,7 +31,9 @@
   "plugins": {
     "deep-link": {
       "desktop": {
-        "schemes": ["slides-club"]
+        "schemes": [
+          "slides-club"
+        ]
       }
     }
   }

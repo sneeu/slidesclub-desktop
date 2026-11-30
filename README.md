@@ -10,6 +10,8 @@ Meet**, share the Audience view popup as a tab instead; you don't need this app.
 brew install --cask sneeu/tap/slides-club
 ```
 
+For Macs with Apple silicon, on macOS 13 or later.
+
 The app isn't signed by Apple, so the first time you open it macOS stops it. Open **System
 Settings → Privacy & Security**, find "slides.club was blocked", and click **Open Anyway**. You
 only do this once. `brew upgrade` keeps it up to date.
@@ -33,6 +35,12 @@ bun run test            # the Rust tests
 bun run build           # slides.club.app, in src-tauri/target/release/bundle/macos/
 bun run build:preview   # "slides.club Preview", for preview.slides.club (installs beside it)
 ```
+
+## Releasing
+
+Bump `version` in `src-tauri/Cargo.toml`, then `bun run release`: it builds, zips and publishes the
+GitHub Release, and prints the version and sha256 to put in
+[sneeu/homebrew-tap](https://github.com/sneeu/homebrew-tap)'s `Casks/slides-club.rb`.
 
 A build is fixed to its site at build time (`SLIDES_CLUB_ORIGIN`, `SLIDES_CLUB_SCHEME`):
 `bun run build:local` points the preview app at a local slides.club on `http://localhost:8787`.

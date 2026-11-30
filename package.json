@@ -7,7 +7,8 @@
     "build": "tauri build",
     "build:preview": "SLIDES_CLUB_ORIGIN=https://preview.slides.club SLIDES_CLUB_SCHEME=slides-club-preview tauri build --config src-tauri/tauri.preview.conf.json",
     "build:local": "SLIDES_CLUB_ORIGIN=http://localhost:8787 SLIDES_CLUB_SCHEME=slides-club-preview tauri build --config src-tauri/tauri.preview.conf.json",
-    "test": "cargo test --manifest-path src-tauri/Cargo.toml"
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "release": "scripts/release.sh"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.0"
