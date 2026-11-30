@@ -26,7 +26,7 @@ const SCHEME: &str = match option_env!("SLIDES_CLUB_SCHEME") {
 
 /// Put into the Audience view: the bridge it talks to (CONTRACT.md: one function, frozen so the
 /// page can't swap it), and the window's own handling: drag anywhere (but its buttons) to move it,
-/// Esc to leave full screen.
+/// Esc to leave full screen, Cmd-W to close it (macOS's own Cmd-W won't close a borderless window).
 const BRIDGE: &str = r#"
 (() => {
   const invoke = (command, args) => window.__TAURI_INTERNALS__.invoke(command, args);
@@ -38,6 +38,10 @@ const BRIDGE: &str = r#"
   });
   addEventListener('keydown', (event) => {
     if (event.key === 'Escape') invoke('leave_fullscreen');
+    if (event.metaKey && event.key.toLowerCase() === 'w') {
+      event.preventDefault();
+      invoke('close_window');
+    }
   });
 })();
 "#;
@@ -158,6 +162,12 @@ fn start_drag(window: WebviewWindow) {
     let _ = window.start_dragging();
 }
 
+/// Cmd-W closes the Slide window (and so shows the first screen).
+#[tauri::command]
+fn close_window(window: WebviewWindow) {
+    let _ = window.destroy();
+}
+
 /// Esc leaves full screen (macOS's own).
 #[tauri::command]
 fn leave_fullscreen(window: WebviewWindow) {
@@ -179,7 +189,8 @@ pub fn run() {
             open_session,
             desktop_message,
             start_drag,
-            leave_fullscreen
+            leave_fullscreen,
+            close_window
         ])
         // Closing the Audience window (Cmd-W, or the Session ending) goes back to the first screen.
         .on_window_event(|window, event| {

@@ -177,6 +177,12 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the close_window command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-close-window",
+          "markdownDescription": "Enables the close_window command without any pre-configured scope."
+        },
+        {
           "description": "Enables the desktop_message command without any pre-configured scope.",
           "type": "string",
           "const": "allow-desktop-message",
@@ -199,6 +205,12 @@
           "type": "string",
           "const": "allow-start-drag",
           "markdownDescription": "Enables the start_drag command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the close_window command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-close-window",
+          "markdownDescription": "Denies the close_window command without any pre-configured scope."
         },
         {
           "description": "Denies the desktop_message command without any pre-configured scope.",
