@@ -1,6 +1,6 @@
 cask "slides-club" do
   version "0.1.0"
-  sha256 "SHA256"
+  sha256 "54084ce9ccb926bcb5af115826e9b90c7b32223d9b6b7cb313d74767d90a326a"
 
   url "https://github.com/sneeu/slidesclub-desktop/releases/download/v#{version}/slides.club-#{version}-arm64.zip"
   name "slides.club"
