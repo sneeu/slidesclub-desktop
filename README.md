@@ -12,9 +12,14 @@ brew install --cask sneeu/tap/slides-club
 
 For Macs with Apple silicon, on macOS 13 or later.
 
-The app isn't signed by Apple, so the first time you open it macOS stops it. Open **System
-Settings → Privacy & Security**, find "slides.club was blocked", and click **Open Anyway**. You
-only do this once. `brew upgrade` keeps it up to date.
+The app isn't signed by Apple, so the first time you open it macOS stops it:
+
+1. When macOS says it can't verify slides.club, click **Done** (not Move to Bin).
+2. Open **System Settings → Privacy & Security**, find "slides.club was blocked", and click
+   **Open Anyway**. Confirm, then click **Open Anyway** once more.
+
+The button is there for about an hour after you try to open the app. You only do this once.
+`brew upgrade` keeps it up to date.
 
 ## Use
 

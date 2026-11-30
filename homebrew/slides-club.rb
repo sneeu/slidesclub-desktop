@@ -25,7 +25,8 @@ cask "slides-club" do
 
   caveats <<~EOS
     slides.club isn't signed by Apple, so macOS blocks it the first time you open it.
-    Open System Settings → Privacy & Security, find "slides.club was blocked",
-    and click Open Anyway. You only need to do this once.
+    When it says it can't verify slides.club, click Done (not Move to Bin). Then open
+    System Settings → Privacy & Security, find "slides.club was blocked", and click
+    Open Anyway. You only need to do this once.
   EOS
 end
